@@ -13,11 +13,10 @@ const { buscarPorUsuario, crearUsuario } = require("../data/usersStore");
  */
 function registrarUsuario(req, res) {
   try {
-    // Acepta tanto "contraseña" como "password" para mayor compatibilidad
-    const usuario = req.body.usuario;
-    const contrasena = req.body.contraseña ?? req.body.password;
+    const body = req.body ?? {};
+    const usuario = body.usuario;
+    const contrasena = body.contraseña ?? body.password;
 
-    // Validación de campos obligatorios
     if (!usuario || typeof usuario !== "string" || !usuario.trim()) {
       return res.status(400).json({
         autenticado: false,
@@ -32,8 +31,8 @@ function registrarUsuario(req, res) {
       });
     }
 
-    // Verifica si el usuario ya existe
-    const usuarioExistente = buscarPorUsuario(usuario);
+    const usuarioLimpio = usuario.trim();
+    const usuarioExistente = buscarPorUsuario(usuarioLimpio);
     if (usuarioExistente) {
       return res.status(409).json({
         autenticado: false,
@@ -41,8 +40,7 @@ function registrarUsuario(req, res) {
       });
     }
 
-    // Crea el usuario con contraseña cifrada
-    const nuevo = crearUsuario(usuario, contrasena);
+    const nuevo = crearUsuario(usuarioLimpio, contrasena);
 
     return res.status(201).json({
       autenticado: true,
@@ -65,24 +63,21 @@ function registrarUsuario(req, res) {
 /**
  * POST /api/auth/login
  * Autentica un usuario recibiendo "usuario" y "contraseña".
- * Si es correcta: mensaje de autenticación satisfactoria.
- * Si no es correcta: error en la autenticación.
  */
 function iniciarSesion(req, res) {
   try {
-    const usuario = req.body.usuario;
-    const contrasena = req.body.contraseña ?? req.body.password;
+    const body = req.body ?? {};
+    const usuario = body.usuario;
+    const contrasena = body.contraseña ?? body.password;
 
-    // Validación de entrada
-    if (!usuario || !contrasena) {
+    if (!usuario || typeof usuario !== "string" || !usuario.trim() || !contrasena) {
       return res.status(401).json({
         autenticado: false,
         mensaje: "Error en la autenticación: debe proporcionar usuario y contraseña."
       });
     }
 
-    // Busca el usuario en el almacén
-    const encontrado = buscarPorUsuario(usuario);
+    const encontrado = buscarPorUsuario(usuario.trim());
     if (!encontrado) {
       return res.status(401).json({
         autenticado: false,
@@ -90,7 +85,6 @@ function iniciarSesion(req, res) {
       });
     }
 
-    // Compara la contraseña ingresada contra el hash almacenado
     const passwordValida = bcrypt.compareSync(String(contrasena), encontrado.passwordHash);
     if (!passwordValida) {
       return res.status(401).json({
@@ -99,7 +93,6 @@ function iniciarSesion(req, res) {
       });
     }
 
-    // Autenticación exitosa
     return res.status(200).json({
       autenticado: true,
       mensaje: "Autenticación satisfactoria. Bienvenido al servicio VERIFYID.",
